@@ -18,7 +18,7 @@ if "messages" not in st.session_state:
 # ── API Helpers ────────────────────────────────────────────────────
 def api_get(path: str):
     try:
-        r = requests.get(f"{API_URL}{path}", timeout=10)
+        r = requests.get(f"{API_URL}{path}", timeout=30)
         r.raise_for_status()
         return r.json()
     except requests.exceptions.ConnectionError:
@@ -31,7 +31,7 @@ def api_get(path: str):
 
 def api_post(path: str, json_data=None, files=None):
     try:
-        r = requests.post(f"{API_URL}{path}", json=json_data, files=files, timeout=120)
+        r = requests.post(f"{API_URL}{path}", json=json_data, files=files, timeout=300)
         r.raise_for_status()
         return r.json()
     except requests.exceptions.ConnectionError:
@@ -147,14 +147,25 @@ with st.sidebar:
             key="file_uploader",
         )
         if uploaded_files and st.button("📤 Upload & Ingest", use_container_width=True):
-            for uf in uploaded_files:
-                with st.spinner(f"Ingesting {uf.name}..."):
-                    result = api_post(
-                        f"/notebooks/{st.session_state.selected_notebook}/upload",
-                        files={"file": (uf.name, uf.getvalue(), uf.type or "application/octet-stream")},
-                    )
-                    if result:
-                        st.success(f"✅ {uf.name} → {result['chunks']} chunks")
+            total = len(uploaded_files)
+            progress = st.progress(0, text="Starting ingestion...")
+            for i, uf in enumerate(uploaded_files):
+                progress.progress(
+                    i / total,
+                    text=f"⏳ Ingesting {uf.name}... ({i+1}/{total}) — this may take a minute on first run",
+                )
+                result = api_post(
+                    f"/notebooks/{st.session_state.selected_notebook}/upload",
+                    files={"file": (uf.name, uf.getvalue(), uf.type or "application/octet-stream")},
+                )
+                if result:
+                    st.success(f"✅ {uf.name} → {result['chunks']} chunks")
+                else:
+                    st.error(f"❌ Failed to ingest {uf.name}")
+            progress.progress(1.0, text="✅ Ingestion complete!")
+            st.toast("📄 All documents ingested!", icon="✅")
+            st.balloons()
+            import time; time.sleep(2)
             st.rerun()
 
         # Show sources
