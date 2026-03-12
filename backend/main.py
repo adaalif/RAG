@@ -1,6 +1,8 @@
+import logging
 import os
 import shutil
 import tempfile
+from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -10,10 +12,28 @@ from fastapi.responses import StreamingResponse
 from backend.models import NotebookCreate, QueryRequest, QueryResponse, NotebookInfo
 from backend import notebook_store
 from backend.rag_chain import ingest_file, query_stream
+from backend.retriever import get_embeddings, get_ranker
 
 load_dotenv()
+logger = logging.getLogger(__name__)
 
-app = FastAPI(title="RAG Notebook API", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Eagerly load models at startup so they're cached for all requests."""
+    logger.info("Loading embedding model")
+    get_embeddings()
+    logger.info("Embedding model loaded.")
+
+    logger.info("Loading reranker model")
+    get_ranker()
+    logger.info("Reranker model loaded.")
+
+    logger.info("All models ready — server is accepting requests.")
+    yield
+
+
+app = FastAPI(title="RAG Notebook API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -22,6 +42,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ── Health Check ───────────────────────────────────────────────────
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "models_loaded": True}
 
 
 # ── Notebook CRUD ──────────────────────────────────────────────────
