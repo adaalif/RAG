@@ -1,0 +1,36 @@
+[project]
+name = "rag-notebook"
+version = "0.1.0"
+description = "NotebookLM-style RAG app with hybrid retrieval and reranking"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "python-multipart",
+    "langchain",
+    "langchain-groq",
+    "langchain-community",
+    "langchain-chroma",
+    "langchain-huggingface",
+    "chromadb",
+    "pypdf",
+    "streamlit",
+    "requests",
+    "python-dotenv",
+    "langsmith",
+    "rank-bm25",
+    "flashrank",
+    "sentence-transformers>=5.2.3",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest",
+    "pytest-asyncio",
+    "httpx",
+    "anyio",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
